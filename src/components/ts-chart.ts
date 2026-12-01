@@ -1,7 +1,6 @@
 import { LitElement, css, html, nothing, svg } from "lit";
-import { unit } from "../lib/format.js";
 import { shared } from "../theme/shared.js";
-import { linePath, niceTicks, summarize, tickLabel, type ChartData } from "./chart-model.js";
+import { cellText, linePath, missingRanges, niceTicks, summarize, tickLabel, type ChartData } from "./chart-model.js";
 
 const WIDTH = 640;
 const HEIGHT = 240;
@@ -9,6 +8,13 @@ const PAD = { top: 12, right: 12, bottom: 28, left: 52 };
 const DASHES = ["", "7 5", "2 4", "10 4 2 4"];
 
 let nextId = 0;
+
+/** Missing words of the first series that has a missing value to show, or null. */
+function missingWords(data: ChartData): string | null {
+  if (data.kind !== "line") return null;
+  const series = data.series.find((item) => item.missing !== undefined && item.values.some((value) => typeof value !== "number" || !Number.isFinite(value)));
+  return series?.missing ?? null;
+}
 
 /**
  * Accessible chart: an SVG drawing with a text summary, a legend that does not rely on colour
@@ -83,6 +89,16 @@ export class TsChart extends LitElement {
         fill: none;
         stroke: var(--c);
         stroke-width: 2;
+      }
+      .gap-hatch {
+        stroke: var(--ts-muted);
+        stroke-width: 1.5;
+      }
+      .missing,
+      .missing-key {
+        stroke: var(--ts-muted);
+        stroke-width: 1;
+        stroke-dasharray: 2 2;
       }
       .hatch {
         stroke: var(--c);
@@ -162,7 +178,7 @@ export class TsChart extends LitElement {
         <svg viewBox="0 0 ${WIDTH} ${HEIGHT}" role="img" aria-labelledby=${titleId} aria-describedby=${summaryId}>
           ${this.drawing(data)}
         </svg>
-        ${data.series.length > 1 ? this.legend(data) : nothing}
+        ${data.series.length > 1 || missingWords(data) !== null ? this.legend(data) : nothing}
         <details>
           <summary>Afficher les données (tableau)</summary>
           <div class="table-wrap" tabindex="0" role="region" aria-label=${`Données : ${data.title}`}>
@@ -178,7 +194,7 @@ export class TsChart extends LitElement {
                 ${data.xLabels.map(
                   (label, index) => html`<tr>
                     <th scope="row">${label}</th>
-                    ${data.series.map((series) => html`<td>${unit(series.values[index], series.decimals, series.unit)}</td>`)}
+                    ${data.series.map((series) => html`<td>${cellText(series, index)}</td>`)}
                   </tr>`,
                 )}
               </tbody>
@@ -204,6 +220,12 @@ export class TsChart extends LitElement {
           ${series.label}
         </li>`,
       )}
+      ${missingWords(data) === null
+        ? nothing
+        : html`<li>
+            <svg viewBox="0 0 28 12"><rect fill=${`url(#${this.uid}-gap)`} class="missing-key" x="4" y="1" width="20" height="10"></rect></svg>
+            Hachures : ${missingWords(data)}
+          </li>`}
     </ul>`;
   }
 
@@ -237,7 +259,10 @@ export class TsChart extends LitElement {
             width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
             <line class="hatch" x1="0" y1="0" x2="0" y2="6"></line></pattern>`,
         )}
+        <pattern id=${`${this.uid}-gap`} width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(-45)">
+          <line class="gap-hatch" x1="0" y1="0" x2="0" y2="8"></line></pattern>
       </defs>
+      ${data.kind === "line" ? this.gaps(data, sx) : nothing}
       ${ticks.map(
         (tick) => svg`<line class="grid" x1=${PAD.left} x2=${WIDTH - PAD.right} y1=${sy(tick)} y2=${sy(tick)}></line>
           <text class="axis" x=${PAD.left - 6} y=${sy(tick) + 4} text-anchor="end">${tickLabel(tick, step)}</text>`,
@@ -264,6 +289,20 @@ export class TsChart extends LitElement {
           : nothing;
       })}
     </g>`;
+  }
+
+  /** Hatched bands where a series that names its missing values has none. */
+  private gaps(data: ChartData, sx: (x: number) => number) {
+    if (missingWords(data) === null) return nothing;
+    const ranges = data.series
+      .filter((series) => series.missing !== undefined)
+      .flatMap((series) => missingRanges(data.x, series.values));
+    return ranges.map(([from, to]) => {
+      const left = sx(from);
+      const width = Math.max(4, sx(to) - left);
+      return svg`<rect class="missing" fill=${`url(#${this.uid}-gap)`} x=${left - (sx(to) - left < 4 ? 2 : 0)}
+        y=${PAD.top} width=${width} height=${HEIGHT - PAD.top - PAD.bottom}></rect>`;
+    });
   }
 
   private lines(data: ChartData, sx: (x: number) => number, sy: (y: number) => number) {
