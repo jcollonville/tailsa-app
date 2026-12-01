@@ -27,6 +27,6 @@ insert into charges (id, vehicle_id, start_at, end_at, energy_added_kwh, start_b
 select g, 1, date_trunc('hour', now()) - (g * interval '1 day') - interval '3 hours', date_trunc('hour', now()) - (g * interval '1 day') - interval '1 hour',
        20 + g, 40, 80, 7200, case when g % 2 = 0 then 6.3 else null end, g % 3 = 0, 'poll', 0.10, 0.20
 from generate_series(1, 8) g on conflict do nothing;
-select setval(pg_get_serial_sequence('drives','id'), 1000);
-select setval(pg_get_serial_sequence('charges','id'), 1000);
+select setval(pg_get_serial_sequence('drives','id'), greatest(1000, (select max(id) from drives)));
+select setval(pg_get_serial_sequence('charges','id'), greatest(1000, (select max(id) from charges)));
 insert into vehicle_state (vehicle_id, activity, battery_level, odometer_km, latitude, longitude) values (1, 'asleep', 72, 10950, 0.10, 0.20) on conflict do nothing;

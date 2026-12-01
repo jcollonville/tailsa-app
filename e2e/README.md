@@ -11,4 +11,6 @@ coordonnées autour de (0, 0)) : parcours principaux, curseur au clavier, formul
 3. `npm install && npm run check` dans ce dossier. Le rapport JSON s'affiche ; code de sortie 1 en cas d'échec.
 
 Sessions de test : jetons fixes dans `seed.sql`, valables un jour, base locale uniquement.
-Le fond de carte n'est pas testé (pas de `TILE_UPSTREAM` en local).
+Le fond de carte passe par le cache même origine du serveur (`/tiles/p/…`, style réécrit) :
+le serveur local doit pouvoir joindre `TILE_UPSTREAM` (OpenFreeMap par défaut, HTTPS obligatoire),
+sinon les deux vérifications « carte » échouent.

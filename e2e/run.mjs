@@ -100,9 +100,31 @@ async function smallTargets(page) {
   check("liste : le plus long trajet en tête", /40/.test(firstRow ?? ""), (firstRow ?? "").replace(/\s+/g, " ").slice(0, 80));
   await axe(page, "liste des trajets (clair)");
 
-  // Drive detail: keyboard cursor.
+  // Drive detail: keyboard cursor. The basemap (style, vector tiles, glyphs, sprites) must
+  // come only from this origin, through the server's /tiles/p/ cache.
+  const foreign = [];
+  const basemap = {};
+  page.on("request", (r) => {
+    const u = new URL(r.url());
+    if (/^https?:$/.test(u.protocol) && u.origin !== BASE) foreign.push(r.url());
+  });
+  page.on("response", (r) => {
+    const u = new URL(r.url());
+    if (u.pathname.startsWith("/tiles/p/")) {
+      const key = `${u.pathname.split("/")[3]?.replace(/\.\w+$/, "")} ${r.status()}`;
+      basemap[key] = (basemap[key] ?? 0) + 1;
+    }
+  });
   await page.goto(`${BASE}/app/v/1/drives/3`);
   await ready(page);
+  await page.waitForTimeout(4000);
+  for (let i = 0; i < 12; i++) {
+    await page.locator("ts-route-map .maplibregl-ctrl-zoom-out").click().catch(() => undefined);
+    await page.waitForTimeout(300);
+  }
+  await page.waitForTimeout(4000);
+  check("carte : aucune requête hors de l'origine", foreign.length === 0, foreign.slice(0, 5).join(", "));
+  check("carte : style et tuiles servis par /tiles/p/ (même origine)", (basemap["styles 200"] ?? 0) === 1 && Object.keys(basemap).some((k) => /^(backup_)?planet 200$/.test(k)), JSON.stringify(basemap));
   const cursor = page.locator("input#cursor");
   await cursor.focus();
   const v0 = await cursor.getAttribute("aria-valuetext");
