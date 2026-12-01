@@ -24,6 +24,26 @@ function elevationOriginNote(origin: DriveDetail["elevation"]["origin"] | undefi
   return "";
 }
 
+
+/** « +20 m / −10 m », spoken as « montée 20 m, descente 10 m », or « non mesuré » when the pair is missing. */
+function elevationChangeFact(drive: DriveDetail): Fact {
+  const known = (value: number | null | undefined): value is number => typeof value === "number" && Number.isFinite(value);
+  const note = elevationOriginNote(drive.elevation.origin);
+  // Gain and loss are written together. If either side is missing, the whole pair is unmeasured.
+  if (!known(drive.elevation_gain_m) || !known(drive.elevation_loss_m)) {
+    const fact: Fact = { label: "Dénivelé", value: "non mesuré" };
+    if (note) fact.detail = note;
+    return fact;
+  }
+  const fact: Fact = {
+    label: "Dénivelé",
+    value: `+${unit(drive.elevation_gain_m, 0, "m")} / −${unit(drive.elevation_loss_m, 0, "m")}`,
+    spoken: `montée ${unit(drive.elevation_gain_m, 0, "m")}, descente ${unit(drive.elevation_loss_m, 0, "m")}`,
+  };
+  if (note) fact.detail = note;
+  return fact;
+}
+
 /** « moy. 6,5 °C » with « min. 2,5 °C, max. 8,0 °C » underneath, or « non mesurée » (never 0 °C). */
 function temperatureFact(label: string, avg?: number | null, min?: number | null, max?: number | null): Fact {
   const known = (value: number | null | undefined): value is number => typeof value === "number" && Number.isFinite(value);
@@ -134,11 +154,7 @@ export class ScreenDrive extends Screen {
               : "—",
         },
         { label: "Autonomie utilisée", value: fmt.distance(rangeUsed) },
-        {
-          label: "Dénivelé",
-          value: `+${unit(drive.elevation_gain_m, 0, "m")} / −${unit(drive.elevation_loss_m, 0, "m")}`,
-          ...(originNote ? { detail: originNote } : {}),
-        },
+        elevationChangeFact(drive),
         {
           label: "Altitude",
           value:

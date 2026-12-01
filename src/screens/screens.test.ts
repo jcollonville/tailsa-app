@@ -94,7 +94,13 @@ describe("details", () => {
     expect(altitude?.note).toBe("estimée d'après le relief");
     expect(altitude?.series[0]?.missing).toBe("non mesurée");
     const facts = root.querySelector("ts-summary-strip")?.facts ?? [];
-    expect(facts.find((fact) => fact.label === "Dénivelé")?.detail).toBe("estimée d'après le relief");
+    const denivele = facts.find((fact) => fact.label === "Dénivelé");
+    expect(denivele?.value).toBe(`+20${NNBSP}m / −10${NNBSP}m`);
+    expect(denivele?.spoken).toBe(`montée 20${NNBSP}m, descente 10${NNBSP}m`);
+    expect(denivele?.detail).toBe("estimée d'après le relief");
+    const strip = root.querySelector("ts-summary-strip")?.shadowRoot;
+    expect(strip?.querySelector("[aria-hidden=true]")?.textContent).toBe(`+20${NNBSP}m / −10${NNBSP}m`);
+    expect(strip?.querySelector(".visually-hidden")?.textContent).toBe(`montée 20${NNBSP}m, descente 10${NNBSP}m`);
     expect(facts.find((fact) => fact.label === "Altitude")?.value).toContain("min.");
     expect(facts.find((fact) => fact.label === "Altitude")?.value).toContain("max.");
     expect(facts.find((fact) => fact.label === "Température extérieure")).toEqual({
@@ -124,6 +130,30 @@ describe("details", () => {
     expect(facts.filter((fact) => fact.label.startsWith("Température")).map((fact) => fact.value)).toEqual(["non mesurée", "non mesurée"]);
     expect(root.querySelector("#no-temps")?.textContent).toContain("Température : non mesurée sur ce trajet.");
     expect(root.querySelector<HTMLInputElement>("input#cursor")?.getAttribute("aria-valuetext")).not.toContain("°C");
+  });
+
+  it("says when a drive has no elevation change, never +— / −—", async () => {
+    const bare = {
+      ...driveDetail,
+      elevation_gain_m: null,
+      elevation_loss_m: null,
+      elevation: { min_m: null, max_m: null, origin: null },
+      series: driveDetail.series.map((sample) => ({ ...sample, elevation_m: null })),
+    };
+    const { root } = await mount("screen-drive", { api: fakeApi({ drive: () => Promise.resolve(bare) }), vehicle: 1, drive: 41 });
+    const facts = root.querySelector("ts-summary-strip")?.facts ?? [];
+    const denivele = facts.find((fact) => fact.label === "Dénivelé");
+    expect(denivele?.value).toBe("non mesuré");
+    expect(denivele?.spoken).toBeUndefined();
+    const cell = [...(root.querySelector("ts-summary-strip")?.shadowRoot?.querySelectorAll("div") ?? [])]
+      .find((row) => row.querySelector("dt")?.textContent === "Dénivelé")
+      ?.querySelector("dd");
+    expect(cell?.textContent).toBe("non mesuré");
+    expect(cell?.textContent).not.toContain("—");
+    // A single missing side is also « non mesuré »: gain and loss are written as a pair.
+    const half = { ...driveDetail, elevation_gain_m: 20, elevation_loss_m: null };
+    const { root: halfRoot } = await mount("screen-drive", { api: fakeApi({ drive: () => Promise.resolve(half) }), vehicle: 1, drive: 41 });
+    expect((halfRoot.querySelector("ts-summary-strip")?.facts ?? []).find((fact) => fact.label === "Dénivelé")?.value).toBe("non mesuré");
   });
 
   it("shows a charge with its curves", async () => {
