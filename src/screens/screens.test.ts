@@ -83,18 +83,27 @@ describe("drive and charge lists", () => {
 describe("details", () => {
   it("shows a drive with figures, a map and accessible charts", async () => {
     const { root } = await mount("screen-drive", { api: fakeApi(), vehicle: 1, drive: 41 });
-    expect(root.querySelector("h1")?.textContent).toContain("Trajet du");
+    expect(root.querySelector("h1")?.textContent).toMatch(/Trajet (d'hier|d'aujourd'hui|du )/);
     expect(root.querySelector("ts-route-map")).not.toBeNull();
     expect(root.querySelectorAll("ts-chart")).toHaveLength(5);
     const temps = [...root.querySelectorAll("ts-chart")].map((chart) => chart.data).find((data) => data?.title === "Température");
     expect(temps?.series.map((series) => series.label)).toEqual(["Extérieur", "Habitacle"]);
+    const altitude = [...root.querySelectorAll("ts-chart")].map((chart) => chart.data).find((data) => data?.title.startsWith("Altitude"));
+    expect(altitude?.kind).toBe("area");
+    expect(altitude?.title).toBe("Altitude (estimée d'après le relief)");
+    expect(altitude?.note).toBe("estimée d'après le relief");
+    expect(altitude?.series[0]?.missing).toBe("non mesurée");
     const facts = root.querySelector("ts-summary-strip")?.facts ?? [];
+    expect(facts.find((fact) => fact.label === "Dénivelé")?.detail).toBe("estimée d'après le relief");
+    expect(facts.find((fact) => fact.label === "Altitude")?.value).toContain("min.");
+    expect(facts.find((fact) => fact.label === "Altitude")?.value).toContain("max.");
     expect(facts.find((fact) => fact.label === "Température extérieure")).toEqual({
       label: "Température extérieure",
       value: `moy. 4,2${NNBSP}°C`,
       detail: `min. 3,5${NNBSP}°C, max. 5,0${NNBSP}°C`,
     });
     expect(facts.find((fact) => fact.label === "Température habitacle")?.value).toBe(`moy. 19,4${NNBSP}°C`);
+    expect(root.querySelector<HTMLInputElement>("input#cursor")?.getAttribute("aria-valuetext")).toContain("altitude 100 m");
     expect(root.querySelector<HTMLInputElement>("input#cursor")?.getAttribute("aria-valuetext")).toContain("extérieur 4 °C, habitacle 18 °C");
     expect(root.querySelector<HTMLInputElement>("input#cursor[type=range]")).not.toBeNull();
     expect(root.querySelector("form#edit-form")).not.toBeNull();
@@ -119,7 +128,7 @@ describe("details", () => {
 
   it("shows a charge with its curves", async () => {
     const { root } = await mount("screen-charge", { api: fakeApi(), vehicle: 1, charge: 7 });
-    expect(root.querySelector("h1")?.textContent).toContain("Charge du");
+    expect(root.querySelector("h1")?.textContent).toMatch(/Charge (d'hier|d'aujourd'hui|du )/);
     expect(root.querySelectorAll("ts-chart")).toHaveLength(3);
   });
 
