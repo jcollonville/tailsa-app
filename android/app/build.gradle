@@ -55,7 +55,7 @@ android {
     namespace "fr.b612.tailsa"
     defaultConfig {
         applicationId "fr.b612.tailsa"
-        minSdkVersion 21
+        minSdkVersion 24
         targetSdkVersion 36
         // CI passes -PversionCode=<run number> and -PversionName=<tag or 0.run>.
         versionCode((project.findProperty("versionCode") ?: "1").toString().toInteger())
