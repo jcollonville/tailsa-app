@@ -275,8 +275,10 @@ export class TailsaApp extends LitElement {
           display: inline-flex;
           align-items: center;
           justify-content: center;
+          box-sizing: border-box;
           width: 64px;
           height: 32px;
+          border: 1.5px solid transparent;
           border-radius: 16px;
         }
         .tabbar a[aria-current="page"],
@@ -286,6 +288,7 @@ export class TailsaApp extends LitElement {
         .tabbar a[aria-current="page"] .pill,
         .tabbar button[aria-expanded="true"] .pill {
           background: var(--ts-nav-active);
+          border: 1.5px solid var(--ts-accent);
         }
       }
       .center {

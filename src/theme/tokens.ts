@@ -74,7 +74,7 @@ export const UI_PAIRS: readonly (readonly [TokenName, TokenName])[] = [
   ["control-border", "bg"],
   ["focus", "surface"],
   ["focus", "bg"],
-  ["accent", "surface"],
+  ["accent", "surface"], // also the border of the active pill in the mobile bottom bar
   // Mobile bottom bar (surface background): inactive icons, and the active one on its pill.
   ["muted", "surface"],
   ["accent", "nav-active"],

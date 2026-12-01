@@ -285,6 +285,9 @@ describe("<tailsa-app> on a phone", () => {
     expect(small).toMatch(/main\s*\{[^}]*padding-bottom: calc\(var\(--tabbar-height\) \+ env\(safe-area-inset-bottom\)/);
     expect(small).toContain("min-height: 48px");
     expect(small).toContain("min-width: 48px");
+    // The active pill is outlined, so the active item is not shown by colour alone.
+    expect(small).toMatch(/\[aria-current="page"\] \.pill,[^{]*\{[^}]*border: 1\.5px solid var\(--ts-accent\);/);
+    expect(small).toMatch(/\.pill\s*\{[^}]*border: 1\.5px solid transparent;/);
     // No motion on tab change (the shared sheet only cuts motion under prefers-reduced-motion).
     const own = [TailsaApp.styles].flat(3).at(-1);
     expect(own && "cssText" in own ? own.cssText : "").not.toMatch(/transition|animation/);
