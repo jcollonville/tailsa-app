@@ -61,6 +61,17 @@ export const screenStyles = css`
   .stack {
     display: grid;
     gap: 16px;
+    /* minmax(0, …): a wide table scrolls inside its .table-wrap instead of widening the page. */
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .stack > *,
+  .grid-2 > * {
+    min-width: 0;
+  }
+  select,
+  input,
+  textarea {
+    max-width: 100%;
   }
   .grid-2 {
     display: grid;

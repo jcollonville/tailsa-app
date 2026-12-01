@@ -97,7 +97,8 @@ export class TsRouteMap extends LitElement {
   }
 
   override updated(changed: PropertyValues<this>) {
-    if (this.map === null) return;
+    // Before the style has loaded, the "load" handler paints the latest route.
+    if (this.map === null || !this.map.isStyleLoaded()) return;
     if (changed.has("route") || changed.has("point")) this.paint(this.map, true);
     else if (changed.has("cursor")) this.paintCursor(this.map);
   }
