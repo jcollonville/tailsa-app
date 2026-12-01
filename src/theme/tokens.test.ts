@@ -16,6 +16,11 @@ describe("colour tokens", () => {
     }
   }
 
+  it("checks the bottom bar: inactive icons and the active one on its pill reach 3:1", () => {
+    expect(UI_PAIRS).toContainEqual(["muted", "surface"]);
+    expect(UI_PAIRS).toContainEqual(["accent", "nav-active"]);
+  });
+
   it("defines each token once per theme in the generated CSS", () => {
     const css = tokensCss();
     expect(css.match(/--ts-text:/g)).toHaveLength(2);
