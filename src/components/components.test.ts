@@ -53,24 +53,33 @@ describe("<ts-chart>", () => {
     expect(root.querySelectorAll(".legend li")).toHaveLength(2);
   });
 
-  it("hatches and names stretches that were not measured", async () => {
-    const temps: ChartData = {
-      kind: "line",
-      title: "Température",
-      x: [0, 1, 2],
-      xLabels: ["14:30", "14:31", "14:32"],
-      xTitle: "Heure",
-      series: [
-        { label: "Extérieur", unit: "°C", decimals: 1, missing: "non mesurée", values: [4, null, 5] },
-        { label: "Habitacle", unit: "°C", decimals: 1, missing: "non mesurée", values: [19, 19.5, 20] },
-      ],
-    };
-    const { root } = await mount("ts-chart", { data: temps });
-    expect(root.querySelectorAll("rect.missing")).toHaveLength(1);
-    expect(root.querySelector(".legend")?.textContent).toContain("Hachures : non mesurée");
+  const temps = (outside: (number | null)[], inside: (number | null)[]): ChartData => ({
+    kind: "line",
+    title: "Température",
+    x: [0, 1, 2],
+    xLabels: ["14:30", "14:31", "14:32"],
+    xTitle: "Heure",
+    series: [
+      { label: "Extérieur", unit: "°C", decimals: 1, missing: "non mesurée", values: outside },
+      { label: "Habitacle", unit: "°C", decimals: 1, missing: "non mesurée", values: inside },
+    ],
+  });
+
+  it("only breaks the line when one measurement is missing, and names it", async () => {
+    const { root } = await mount("ts-chart", { data: temps([4, null, 5], [19, 19.5, 20]) });
+    expect(root.querySelectorAll("rect.missing")).toHaveLength(0);
+    expect(root.querySelector(".legend")?.textContent).not.toContain("Hachures");
+    expect(root.querySelector("path.line.s0")?.getAttribute("d")?.match(/M/g)).toHaveLength(2);
     expect(root.querySelector(".summary")?.textContent).toContain("Non mesurée sur 1 point sur 3 (14:31).");
     expect([...root.querySelectorAll("tbody td")].map((cell) => cell.textContent)).toContain("non mesurée");
     expect(root.querySelector("tbody")?.textContent).not.toContain("—");
+  });
+
+  it("hatches the full height only where both measurements are missing", async () => {
+    const { root } = await mount("ts-chart", { data: temps([4, null, 5], [19, null, 20]) });
+    expect(root.querySelectorAll("rect.missing")).toHaveLength(1);
+    expect(root.querySelector(".legend")?.textContent).toContain("Hachures : aucune mesure");
+    expect(root.querySelector(".summary")?.textContent).toContain("Aucune mesure sur 1 point sur 3 (14:31) : zone hachurée.");
   });
 });
 

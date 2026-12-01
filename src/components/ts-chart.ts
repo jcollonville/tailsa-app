@@ -1,6 +1,6 @@
 import { LitElement, css, html, nothing, svg } from "lit";
 import { shared } from "../theme/shared.js";
-import { cellText, linePath, missingRanges, niceTicks, summarize, tickLabel, type ChartData } from "./chart-model.js";
+import { cellText, jointGaps, linePath, niceTicks, summarize, tickLabel, type ChartData } from "./chart-model.js";
 
 const WIDTH = 640;
 const HEIGHT = 240;
@@ -9,12 +9,8 @@ const DASHES = ["", "7 5", "2 4", "10 4 2 4"];
 
 let nextId = 0;
 
-/** Missing words of the first series that has a missing value to show, or null. */
-function missingWords(data: ChartData): string | null {
-  if (data.kind !== "line") return null;
-  const series = data.series.find((item) => item.missing !== undefined && item.values.some((value) => typeof value !== "number" || !Number.isFinite(value)));
-  return series?.missing ?? null;
-}
+/** True when some stretch has no measurement at all: it is hatched over the full height. */
+const hatched = (data: ChartData) => jointGaps(data).length > 0;
 
 /**
  * Accessible chart: an SVG drawing with a text summary, a legend that does not rely on colour
@@ -178,7 +174,7 @@ export class TsChart extends LitElement {
         <svg viewBox="0 0 ${WIDTH} ${HEIGHT}" role="img" aria-labelledby=${titleId} aria-describedby=${summaryId}>
           ${this.drawing(data)}
         </svg>
-        ${data.series.length > 1 || missingWords(data) !== null ? this.legend(data) : nothing}
+        ${data.series.length > 1 || hatched(data) ? this.legend(data) : nothing}
         <details>
           <summary>Afficher les données (tableau)</summary>
           <div class="table-wrap" tabindex="0" role="region" aria-label=${`Données : ${data.title}`}>
@@ -220,11 +216,11 @@ export class TsChart extends LitElement {
           ${series.label}
         </li>`,
       )}
-      ${missingWords(data) === null
+      ${!hatched(data)
         ? nothing
         : html`<li>
             <svg viewBox="0 0 28 12"><rect fill=${`url(#${this.uid}-gap)`} class="missing-key" x="4" y="1" width="20" height="10"></rect></svg>
-            Hachures : ${missingWords(data)}
+            Hachures : aucune mesure
           </li>`}
     </ul>`;
   }
@@ -291,17 +287,13 @@ export class TsChart extends LitElement {
     </g>`;
   }
 
-  /** Hatched bands where a series that names its missing values has none. */
+  /** Full-height hatched bands where no series measured anything (see `jointGaps`). */
   private gaps(data: ChartData, sx: (x: number) => number) {
-    if (missingWords(data) === null) return nothing;
-    const ranges = data.series
-      .filter((series) => series.missing !== undefined)
-      .flatMap((series) => missingRanges(data.x, series.values));
-    return ranges.map(([from, to]) => {
+    return jointGaps(data).map(([from, to]) => {
       const left = sx(from);
-      const width = Math.max(4, sx(to) - left);
-      return svg`<rect class="missing" fill=${`url(#${this.uid}-gap)`} x=${left - (sx(to) - left < 4 ? 2 : 0)}
-        y=${PAD.top} width=${width} height=${HEIGHT - PAD.top - PAD.bottom}></rect>`;
+      const span = sx(to) - left;
+      return svg`<rect class="missing" fill=${`url(#${this.uid}-gap)`} x=${span < 4 ? left - 2 : left}
+        y=${PAD.top} width=${Math.max(4, span)} height=${HEIGHT - PAD.top - PAD.bottom}></rect>`;
     });
   }
 

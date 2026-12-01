@@ -155,13 +155,15 @@ async function smallTargets(page) {
           summary: root.querySelector(".summary")?.textContent ?? "",
           dashes: [...root.querySelectorAll("path.line")].map((p) => p.getAttribute("stroke-dasharray") ?? ""),
           hatched: root.querySelectorAll("rect.missing").length,
+          legend: root.querySelector(".legend")?.textContent?.replace(/\s+/g, " ") ?? "",
           cells: [...root.querySelectorAll("tbody td")].map((td) => td.textContent ?? ""),
         }
       : null;
   });
   check("température : graphique séparé, extérieur plein, habitacle en tirets", tempChart?.dashes[0] === "" && (tempChart?.dashes[1] ?? "") !== "", JSON.stringify(tempChart?.dashes));
   check("température : le résumé dit « Non mesurée sur 3 points »", /Extérieur : .*Non mesurée sur 3 points sur 40/.test(tempChart?.summary ?? ""), tempChart?.summary);
-  check("température : manque hachuré, pas de trou silencieux", (tempChart?.hatched ?? 0) >= 1, tempChart?.hatched);
+  check("température : hachure seulement là où les deux mesures manquent", tempChart?.hatched === 1 && /Aucune mesure sur 1 point sur 40 \(\d{2}:\d{2}\) : zone hachurée\./.test(tempChart?.summary ?? ""), `${tempChart?.hatched} ${tempChart?.summary.slice(-90)}`);
+  check("température : légende « Hachures : aucune mesure »", /Hachures : aucune mesure/.test(tempChart?.legend ?? ""), tempChart?.legend);
   check("température : tableau « non mesurée », ni « — » ni 0", (tempChart?.cells ?? []).includes("non mesurée") && !(tempChart?.cells ?? []).includes("—"), "");
   const figures = await page.locator("ts-summary-strip").evaluate((el) => (el.shadowRoot?.textContent ?? "").replace(/\s+/g, " "));
   check("chiffres : extérieur et habitacle, moy./min./max.", /Température extérieure moy\. [\d,]+ °C ?min\. [\d,]+ °C, max\. [\d,]+ °C/.test(figures) && /Température habitacle moy\./.test(figures), figures.slice(-200));

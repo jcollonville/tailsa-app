@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { NNBSP } from "../lib/format.js";
-import { cellText, linePath, missingRanges, niceTicks, summarize, type ChartData } from "./chart-model.js";
+import { cellText, jointGaps, linePath, missingRanges, niceTicks, summarize, type ChartData } from "./chart-model.js";
 
 const data: ChartData = {
   kind: "bar",
@@ -60,6 +60,28 @@ describe("missing measurements", () => {
     expect(missingRanges(temps.x, outside.values)).toEqual([[5, 25]]);
     expect(missingRanges(temps.x, [null, 1, 2, 3, null])).toEqual([[0, 5], [35, 40]]);
     expect(missingRanges(temps.x, [1, 2, 3, 4, 5])).toEqual([]);
+  });
+
+  it("hatches only where every measured series is missing", () => {
+    const both: ChartData = {
+      ...temps,
+      series: [
+        { label: "Extérieur", unit: "°C", decimals: 1, missing: "non mesurée", values: [4, null, null, null, 6] },
+        { label: "Habitacle", unit: "°C", decimals: 1, missing: "non mesurée", values: [19, 19, null, null, 20] },
+      ],
+    };
+    expect(jointGaps(both)).toEqual([[15, 35]]);
+    expect(summarize(both)).toContain("Aucune mesure sur 2 points sur 5 (de 14:32 à 14:33) : zone hachurée.");
+    const oneMissing: ChartData = {
+      ...both,
+      series: [
+        { label: "Extérieur", unit: "°C", decimals: 1, missing: "non mesurée", values: [4, null, null, null, 6] },
+        { label: "Habitacle", unit: "°C", decimals: 1, missing: "non mesurée", values: [19, 19, 19, 19, 20] },
+      ],
+    };
+    expect(jointGaps(oneMissing)).toEqual([]);
+    expect(summarize(oneMissing)).not.toContain("Aucune mesure");
+    expect(jointGaps(data)).toEqual([]);
   });
 });
 

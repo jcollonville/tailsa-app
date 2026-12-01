@@ -57,19 +57,46 @@ export function missingRanges(x: number[], values: (number | null | undefined)[]
 
 const MAX_RUNS = 3;
 
-/** « Non mesurée sur 2 points sur 5 (de 14:31 à 14:32). » */
-function missingSentence(series: ChartSeries & { missing: string }, labels: string[]): string {
-  const runs = missingRuns(series.values);
+/** « Non mesurée sur 2 points sur 5 (de 14:31 à 14:32) » for the missing runs of `values`, or "". */
+function runsSentence(words: string, values: (number | null | undefined)[], labels: string[]): string {
+  const runs = missingRuns(values);
   const count = runs.reduce((total, [first, last]) => total + last - first + 1, 0);
   if (count === 0) return "";
-  const words = series.missing.charAt(0).toLocaleUpperCase("fr") + series.missing.slice(1);
   const points = count === 1 ? "1 point" : `${String(count)} points`;
   const where = runs
     .slice(0, MAX_RUNS)
     .map(([first, last]) => (first === last ? (labels[first] ?? "") : `de ${labels[first] ?? ""} à ${labels[last] ?? ""}`))
     .join(", ");
   const more = runs.length > MAX_RUNS ? ", etc." : "";
-  return ` ${words} sur ${points} sur ${String(series.values.length)} (${where}${more}).`;
+  return `${words} sur ${points} sur ${String(values.length)} (${where}${more})`;
+}
+
+const capital = (words: string) => words.charAt(0).toLocaleUpperCase("fr") + words.slice(1);
+
+/** Per point: null where every series that names its missing values has none (nothing measured at all). */
+function unmeasured(data: ChartData): (number | null)[] | null {
+  const aware = data.series.filter((series) => series.missing !== undefined);
+  if (data.kind !== "line" || aware.length === 0) return null;
+  return data.x.map((_x, index) => (aware.every((series) => !finite(series.values[index])) ? null : 0));
+}
+
+/**
+ * X extents to hatch over the full height: only where no measurement at all was made. A single
+ * missing series just breaks its own line; the summary, the table and the cursor name it.
+ */
+export function jointGaps(data: ChartData): [number, number][] {
+  const values = unmeasured(data);
+  return values === null ? [] : missingRanges(data.x, values);
+}
+
+const sentence = (text: string) => (text === "" ? "" : ` ${text}.`);
+
+/** « Aucune mesure sur 1 point sur 40 (16:05) : zone hachurée. » when several series miss together. */
+function jointSentence(data: ChartData): string {
+  const values = unmeasured(data);
+  if (values === null || data.series.filter((series) => series.missing !== undefined).length < 2) return "";
+  const text = runsSentence("Aucune mesure", values, data.xLabels);
+  return text === "" ? "" : ` ${text} : zone hachurée.`;
 }
 
 /** One sentence per series for screen readers: range, mean and latest value, and what is not measured. */
@@ -100,10 +127,10 @@ export function summarize(data: ChartData): string {
       return (
         `${series.label} : de ${show(min.value)} (${min.label}) à ${show(max.value)} (${max.label}), ` +
         `moyenne ${show(mean)} sur ${count}. Dernière valeur : ${show(last.value)} (${last.label}).` +
-        (series.missing === undefined ? "" : missingSentence({ ...series, missing: series.missing }, data.xLabels))
+        (series.missing === undefined ? "" : sentence(runsSentence(capital(series.missing), series.values, data.xLabels)))
       );
     })
-    .join(" ");
+    .join(" ") + jointSentence(data);
 }
 
 const round = (value: number) => Number(value.toPrecision(12));
