@@ -70,7 +70,7 @@ export class ScreenSettings extends Screen {
         cursor: pointer;
       }
       .wheel-option:has(input:checked) {
-        border-color: var(--ts-accent);
+        border: 2px solid var(--ts-accent);
       }
       .wheel-option:has(input:focus-visible) {
         outline: 3px solid var(--ts-focus);
@@ -255,6 +255,8 @@ export class ScreenSettings extends Screen {
   private wheelForm(car: Vehicle, wheels: Wheels) {
     const name = car.name ?? `Voiture ${String(car.id)}`;
     const picked = this.picked[car.id] ?? "";
+    const pickedLabel =
+      picked === "" ? wheels.auto_label : (wheels.options.find((wheel) => wheel.code === picked)?.label ?? wheels.auto_label);
     const url = (code: string | null | undefined) => (code ? `/api/v1/vehicles/${String(car.id)}/car.png?wheel=${code}` : "");
     const option = (value: string, label: string, preview: string | null | undefined) => html`<label class="wheel-option">
       <input type="radio" name="wheel-${String(car.id)}" value=${value} .checked=${picked === value} @change=${() => {
@@ -273,7 +275,7 @@ export class ScreenSettings extends Screen {
           ${option("", wheels.auto_label, wheels.auto_wheel)}
           ${wheels.options.map((wheel) => option(wheel.code, wheel.label, wheel.code))}
         </fieldset>
-        <ts-car-image class="wheel-preview" src=${url(picked === "" ? wheels.auto_wheel : picked)} alt=${name}></ts-car-image>
+        <ts-car-image class="wheel-preview" src=${url(picked === "" ? wheels.auto_wheel : picked)} alt=${`Aperçu : ${name}, ${pickedLabel}`}></ts-car-image>
       </div>
       ${wheels.can_edit
         ? html`<div class="actions"><button type="submit" class="primary" ?disabled=${this.busy}>Enregistrer</button></div>`

@@ -8,7 +8,7 @@ import "./screen-connection.js";
 import "./screen-drive.js";
 import "./screen-list.js";
 import "./screen-overview.js";
-import "./screen-settings.js";
+import { ScreenSettings } from "./screen-settings.js";
 import "./screen-stats.js";
 import "./screen-suspects.js";
 import "./screen-system.js";
@@ -384,6 +384,8 @@ describe("admin screens", () => {
     const cars = vehicles.map((car) => ({ ...car, car_render: car.id === 1 }));
     const radios = (root: ShadowRoot) => [...root.querySelectorAll<HTMLInputElement>("fieldset input[type=radio]")];
     const preview = (root: ShadowRoot) => root.querySelector("ts-car-image.wheel-preview")?.getAttribute("src") ?? "";
+    const previewAlt = (root: ShadowRoot) =>
+      root.querySelector("ts-car-image.wheel-preview")?.shadowRoot?.querySelector("img")?.getAttribute("alt") ?? "";
     const choose = (root: ShadowRoot, value: string) => {
       const radio = radios(root).find((input) => input.value === value);
       if (radio === undefined) throw new Error(`no radio ${value}`);
@@ -405,6 +407,10 @@ describe("admin screens", () => {
       for (const img of root.querySelectorAll("fieldset img")) expect(img.getAttribute("alt")).toBe("");
       expect(root.querySelector("fieldset label")?.contains(root.querySelector("fieldset img"))).toBe(true);
       expect(preview(root)).toBe("/api/v1/vehicles/1/car.png?wheel=WY19B");
+      expect(previewAlt(root)).toBe("Aperçu : Voiture A, Automatique (d'après la voiture : Gemini 19 pouces)");
+      const css = ScreenSettings.styles.map((sheet) => sheet.cssText).join("\n");
+      expect(css).toContain(".wheel-option:has(input:checked)");
+      expect(css).toContain("border: 2px solid");
       expect(a11yProblems(root)).toEqual([]);
     });
 
@@ -415,6 +421,7 @@ describe("admin screens", () => {
       choose(root, "WY20P");
       await settleEl(el);
       expect(preview(root)).toBe("/api/v1/vehicles/1/car.png?wheel=WY20P");
+      expect(previewAlt(root)).toBe("Aperçu : Voiture A, Induction 20 pouces, noires");
       expect(saved).toEqual([]);
       submit(root, "form.wheels");
       await settleEl(el);
@@ -423,6 +430,7 @@ describe("admin screens", () => {
       choose(root, "");
       await settleEl(el);
       expect(preview(root)).toBe("/api/v1/vehicles/1/car.png?wheel=WY19B");
+      expect(previewAlt(root)).toBe("Aperçu : Voiture A, Automatique (d'après la voiture : Gemini 19 pouces)");
       submit(root, "form.wheels");
       await settleEl(el);
       expect(saved).toEqual([[1, "WY20P"], [1, null]]);
@@ -436,6 +444,7 @@ describe("admin screens", () => {
       const { el, root } = await mount("screen-settings", { api, vehicles: cars });
       expect(radios(root).find((input) => input.checked)?.value).toBe("WY18B");
       expect(preview(root)).toBe("/api/v1/vehicles/1/car.png?wheel=WY18B");
+      expect(previewAlt(root)).toBe("Aperçu : Voiture A, Aero 18 pouces");
       submit(root, "form.wheels");
       await settleEl(el);
       expect(root.querySelector("[role=alert]")?.textContent).toContain("ne sont pas proposées");
