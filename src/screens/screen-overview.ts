@@ -119,24 +119,6 @@ export class ScreenOverview extends Screen {
         width: 100%;
         max-width: 18rem;
       }
-      .side .refresh {
-        position: absolute;
-        top: -6px;
-        right: -6px;
-        color: var(--ts-muted);
-      }
-      .side .refresh svg {
-        width: 20px;
-        height: 20px;
-      }
-      .side .refresh[aria-busy="true"] svg {
-        animation: spin 1s linear infinite;
-      }
-      @keyframes spin {
-        to {
-          transform: rotate(360deg);
-        }
-      }
       .odo {
         margin: 0;
         font-size: var(--ts-text-xs);
@@ -479,11 +461,6 @@ export class ScreenOverview extends Screen {
           min-height: 168px;
         }
       }
-      @media (prefers-reduced-motion: reduce) {
-        .side .refresh[aria-busy="true"] svg {
-          animation: none;
-        }
-      }
     `,
   ];
 
@@ -663,12 +640,11 @@ export class ScreenOverview extends Screen {
           <div class="stack">
             <section class="card car" aria-label=${carName(car)}>
               <div class="top">
-               
                 <div class="side">
                   ${car.image_url ? html`<ts-car-image src=${car.image_url} alt="" aria-hidden="true"></ts-car-image>` : nothing}
                   ${typeof live.odometer_km === "number" ? html`<p class="odo">${fmt.distance(live.odometer_km)}</p>` : nothing}
                 </div>
-                 <a class="where" href=${href({ name: "location", vehicle: v })} aria-label=${`${t("overview.location")} · ${car.place?.short ?? t("overview.unknownPosition")}`}>
+                <a class="where" href=${href({ name: "location", vehicle: v })} aria-label=${`${t("overview.location")} · ${car.place?.short ?? t("overview.unknownPosition")}`}>
                   <ts-mini-map .model=${car.mini_map} place=${car.place?.name ?? ""} aria-hidden="true"></ts-mini-map>
                   <span class="label" aria-hidden="true">${car.place?.short ?? t("overview.unknownPosition")}</span>
                 </a>
@@ -752,9 +728,7 @@ export class ScreenOverview extends Screen {
           <dl class="lines">
             <div><dt class="visually-hidden">${t("stats.distance")}</dt><dd>${fmt.distance(period.distance_km)}</dd></div>
             <div><dt class="visually-hidden">${t("stats.consumption")}</dt><dd>${fmt.whPerKm(period.wh_per_km)}</dd></div>
-            <span class="sub">${fmt.energy(period.energy_charged_kwh)} ${t("overview.added")} </dd></div>
-
-            
+            <div><dt class="visually-hidden">${t("overview.added")}</dt><dd><span class="added-icon" aria-hidden="true">${icon("zap")}</span>${fmt.energy(period.energy_charged_kwh)}</dd></div>
           </dl>
           ${typeof period.cost === "number" ? html`<span class="more">${t("stats.cost")} · ${fmt.money(period.cost)}</span>` : nothing}
         </a>

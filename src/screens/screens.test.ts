@@ -598,6 +598,16 @@ describe("labels and curve choices stay readable", () => {
   });
 });
 
+describe("vue d'ensemble : carte du véhicule", () => {
+  it("n'a plus de bouton d'actualisation (le tirer pour actualiser reste) et garde la mini-carte comme lien vers la position", async () => {
+    const { root } = await mount("screen-overview", { api: fakeApi(), vehicle: 1 });
+    expect(root.querySelector(".side .refresh, button.refresh")).toBeNull();
+    const where = root.querySelector<HTMLAnchorElement>("a.where");
+    expect(where?.querySelector("ts-mini-map")).not.toBeNull();
+    expect(where?.getAttribute("href")).toMatch(/location/);
+  });
+});
+
 describe("« 30 derniers jours » card", () => {
   it("shows only the values, with the labels kept for assistive tech and a charge icon before the kWh added", async () => {
     const { root } = await mount("screen-overview", { api: fakeApi(), vehicle: 1 });
