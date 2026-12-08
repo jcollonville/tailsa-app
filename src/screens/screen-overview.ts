@@ -7,6 +7,9 @@ import "../components/ts-mini-map.js";
 import { t } from "../i18n/i18n.js";
 import { duration, fmt, number, unit } from "../lib/format.js";
 import { commandErrorText } from "../lib/controls.js";
+import { commandConfirmation } from "../lib/critical-commands.js";
+import { confirmDialog, openDialog, type Confirmation } from "../components/confirm.js";
+import { formStyles } from "../components/forms.js";
 import { icon, type IconName } from "../components/icons.js";
 import {
   carModelLabel,
@@ -54,6 +57,7 @@ function commandVerb(command: CommandName): string {
 export class ScreenOverview extends Screen {
   static override styles = [
     ...Screen.styles,
+    formStyles,
     css`
       .car {
         display: grid;
@@ -486,6 +490,7 @@ export class ScreenOverview extends Screen {
     ptrLabel: { state: true },
     canControl: { state: true },
     sending: { state: true },
+    confirmation: { state: true },
   };
 
   declare vehicle: number;
@@ -496,6 +501,10 @@ export class ScreenOverview extends Screen {
   declare canControl: boolean;
   /** Quick control on its way (`lock`, `sentry`). */
   declare sending: string;
+  /** Confirmation of a critical quick command (unlock) waiting for the user. */
+  declare confirmation: Confirmation | null;
+  /** Button that opened the confirmation, to give it the focus back. */
+  private opener: HTMLElement | null = null;
 
   private ptrStartY: number | null = null;
   private ptrDelta = 0;
@@ -509,6 +518,11 @@ export class ScreenOverview extends Screen {
     this.ptrLabel = "";
     this.canControl = false;
     this.sending = "";
+    this.confirmation = null;
+  }
+
+  override updated() {
+    if (this.confirmation !== null) openDialog(this.shadowRoot, this.opener);
   }
 
   override connectedCallback() {
@@ -675,6 +689,7 @@ export class ScreenOverview extends Screen {
           </div>
           ${this.tiles(car, tz)}
         </div>
+        ${confirmDialog(this, this.sending !== "")}
       </div>`;
     });
   }
@@ -786,10 +801,29 @@ export class ScreenOverview extends Screen {
       ${items.map((item) =>
         this.canControl
           ? html`<button type="button" class=${item.tone} aria-label=${`${item.label} — ${commandVerb(item.action)}`} aria-busy=${this.sending === item.id ? "true" : "false"}
-              ?disabled=${this.sending !== ""} @click=${() => void this.quickSend(item.id, item.action)}>${icon(item.icon)}</button>`
+              ?disabled=${this.sending !== ""} @click=${(event: Event) => { this.requestQuick(event, item.id, item.action); }}>${icon(item.icon)}</button>`
           : html`<button type="button" class=${item.tone} aria-label=${item.label} disabled>${icon(item.icon)}</button>`,
       )}
     </div>`;
+  }
+
+  /** Asks for a confirmation before a critical quick command (unlock); sends the others at once. */
+  private requestQuick(event: Event, id: string, command: CommandName) {
+    const confirmation = commandConfirmation(command, async () => {
+      this.closeConfirmation();
+      await this.quickSend(id, command);
+    });
+    if (confirmation === null) {
+      void this.quickSend(id, command);
+      return;
+    }
+    this.opener = event.currentTarget instanceof HTMLElement ? event.currentTarget : null;
+    this.confirmation = confirmation;
+  }
+
+  private closeConfirmation() {
+    this.shadowRoot?.querySelector<HTMLDialogElement>("dialog#confirm")?.close();
+    this.confirmation = null;
   }
 
   private async quickSend(id: string, command: CommandName) {

@@ -116,6 +116,12 @@ export const fr = {
   // Components
   "confirm.typedError": (expected: string) => `Erreur : tapez exactement « ${expected} ».`,
   "confirm.cancel": "Annuler",
+  "confirm.wake": "Si la voiture est endormie, elle sera d'abord réveillée (jusqu'à 40 s environ).",
+  "commandConfirm.unlock": "Déverrouiller la voiture ?",
+  "commandConfirm.open_frunk": "Ouvrir le coffre avant ?",
+  "commandConfirm.actuate_trunk": "Ouvrir ou fermer le coffre ?",
+  "commandConfirm.vent_windows": "Entrouvrir les fenêtres ?",
+  "commandConfirm.close_windows": "Fermer les fenêtres ?",
   "confirm.password": "Votre mot de passe",
   "confirm.passwordEmpty": "Indiquez votre mot de passe.",
   "battery.label": (pct: number) => `Batterie ${String(pct)} %`,

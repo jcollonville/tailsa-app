@@ -109,6 +109,12 @@ export const en: Messages = {
   // Components
   "confirm.typedError": (expected) => `Error: type exactly “${expected}”.`,
   "confirm.cancel": "Cancel",
+  "confirm.wake": "If the car is asleep, it will be woken up first (up to about 40 s).",
+  "commandConfirm.unlock": "Unlock the car?",
+  "commandConfirm.open_frunk": "Open the front trunk?",
+  "commandConfirm.actuate_trunk": "Open or close the trunk?",
+  "commandConfirm.vent_windows": "Vent the windows?",
+  "commandConfirm.close_windows": "Close the windows?",
   "confirm.password": "Your password",
   "confirm.passwordEmpty": "Enter your password.",
   "battery.label": (pct) => `Battery ${String(pct)}%`,
