@@ -690,7 +690,7 @@ export class ScreenOverview extends Screen {
     const charge = lastCharge !== null ? recentCharge(lastCharge, tz) : null;
     const period = car.last_30_days;
     const tyres = live.tyres_bar ?? null;
-    const { lowest: low, ok: tyresOk } = tyreSummary(tyres);
+    const { lowest: low, ok: tyresOk } = tyreSummary(tyres, live.tyres_detail ?? null);
     const bar = (value: number | null | undefined) => (typeof value === "number" ? number(value, 1) : "—");
     const locked = typeof live.locked === "boolean" ? (live.locked ? t("ctl.lock.on") : t("ctl.lock.off")) : t("controls.unknownState");
     return html`<ul class="tiles">
