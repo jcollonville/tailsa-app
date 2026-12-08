@@ -3,6 +3,8 @@ import { ApiError, type CommandName, type Controls } from "../api/client.js";
 import { confirmDialog, openDialog, type Confirmation } from "../components/confirm.js";
 import { formStyles } from "../components/forms.js";
 import { icon } from "../components/icons.js";
+import "../components/toast.js";
+import type { Toast } from "../components/toast.js";
 import { CONTROLS, commandErrorText, saveShownControls, shownControls, tk, type Control, type ControlId } from "../lib/controls.js";
 import { commandConfirmation } from "../lib/critical-commands.js";
 import { number } from "../lib/format.js";
@@ -164,6 +166,7 @@ export class ScreenControls extends Screen {
     pending: { state: true },
     values: { state: true },
     confirmation: { state: true },
+    toast: { state: true },
   };
 
   declare vehicle: number;
@@ -179,6 +182,8 @@ export class ScreenControls extends Screen {
   declare confirmation: Confirmation | null;
   /** Button that opened the confirmation, to give it the focus back. */
   private opener: HTMLElement | null = null;
+  /** Small floating message about the last command (pending, sent or failed). */
+  declare toast: Toast | null;
 
   constructor() {
     super();
@@ -189,6 +194,7 @@ export class ScreenControls extends Screen {
     this.pending = null;
     this.values = {};
     this.confirmation = null;
+    this.toast = null;
   }
 
   override updated() {
@@ -224,6 +230,7 @@ export class ScreenControls extends Screen {
         ${list.length === 0 ? html`<p class="muted">${t("controls.none")}</p>` : nothing}
         <ul class="grid">${list.map((control) => html`<li>${this.card(control, state)}</li>`)}</ul>
         ${confirmDialog(this, this.busy)}
+        <ts-toast .toast=${this.toast} @ts-toast-dismiss=${this.onToastDismiss}></ts-toast>
       </div>`;
     });
   }
@@ -333,19 +340,26 @@ export class ScreenControls extends Screen {
     if (api === null || this.busy) return;
     this.pending = id;
     this.busy = true;
-    this.notice = "";
+    this.toast = { tone: "pending", text: t("controls.toast.sending") };
     const label = tk(`ctl.${id}`);
     try {
       const result = await api.command(this.vehicle, command, value);
-      this.notice = result.woke ? `${t("controls.sent", label)} ${t("controls.woke")}` : t("controls.sent", label);
+      this.toast = { tone: "success", text: result.woke ? `${t("controls.sent", label)} ${t("controls.woke")}` : t("controls.sent", label) };
     } catch (error) {
-      this.notice = error instanceof ApiError && error.status === 422 ? commandErrorText(error.message) : error instanceof Error ? error.message : t("controls.error.failed");
+      this.toast = {
+        tone: "error",
+        text: error instanceof ApiError && error.status === 422 ? commandErrorText(error.message) : error instanceof Error ? error.message : t("controls.error.failed"),
+      };
     } finally {
       this.busy = false;
       this.pending = null;
     }
     await this.refresh({ quiet: true });
   }
+
+  private readonly onToastDismiss = () => {
+    this.toast = null;
+  };
 
   private readonly onEdit = () => {
     if (this.editing) saveShownControls(this.shown);

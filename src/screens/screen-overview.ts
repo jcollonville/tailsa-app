@@ -11,6 +11,8 @@ import { commandConfirmation } from "../lib/critical-commands.js";
 import { confirmDialog, openDialog, type Confirmation } from "../components/confirm.js";
 import { formStyles } from "../components/forms.js";
 import { icon, type IconName } from "../components/icons.js";
+import "../components/toast.js";
+import type { Toast } from "../components/toast.js";
 import {
   carModelLabel,
   carName,
@@ -491,6 +493,7 @@ export class ScreenOverview extends Screen {
     canControl: { state: true },
     sending: { state: true },
     confirmation: { state: true },
+    toast: { state: true },
   };
 
   declare vehicle: number;
@@ -505,6 +508,8 @@ export class ScreenOverview extends Screen {
   declare confirmation: Confirmation | null;
   /** Button that opened the confirmation, to give it the focus back. */
   private opener: HTMLElement | null = null;
+  /** Small floating message about the last quick command (pending, sent or failed). */
+  declare toast: Toast | null;
 
   private ptrStartY: number | null = null;
   private ptrDelta = 0;
@@ -519,6 +524,7 @@ export class ScreenOverview extends Screen {
     this.canControl = false;
     this.sending = "";
     this.confirmation = null;
+    this.toast = null;
   }
 
   override updated() {
@@ -690,6 +696,7 @@ export class ScreenOverview extends Screen {
           ${this.tiles(car, tz)}
         </div>
         ${confirmDialog(this, this.sending !== "")}
+        <ts-toast .toast=${this.toast} @ts-toast-dismiss=${this.onToastDismiss}></ts-toast>
       </div>`;
     });
   }
@@ -821,6 +828,10 @@ export class ScreenOverview extends Screen {
     this.confirmation = confirmation;
   }
 
+  private readonly onToastDismiss = () => {
+    this.toast = null;
+  };
+
   private closeConfirmation() {
     this.shadowRoot?.querySelector<HTMLDialogElement>("dialog#confirm")?.close();
     this.confirmation = null;
@@ -830,12 +841,13 @@ export class ScreenOverview extends Screen {
     const api = this.api;
     if (api === null || this.sending !== "") return;
     this.sending = id;
-    this.notice = "";
+    const asleep = this.load.state === "ready" && this.load.data.status === "asleep";
+    this.toast = { tone: "pending", text: asleep ? t("controls.toast.waking") : t("controls.toast.sending") };
     try {
-      await api.command(this.vehicle, command);
-      this.notice = t("controls.sent", commandVerb(command));
+      const result = await api.command(this.vehicle, command);
+      this.toast = { tone: "success", text: result.woke ? `${t("controls.sent", commandVerb(command))} ${t("controls.woke")}` : t("controls.sent", commandVerb(command)) };
     } catch (error) {
-      this.notice = error instanceof ApiError && error.status === 422 ? commandErrorText(error.message) : t("controls.error.failed");
+      this.toast = { tone: "error", text: error instanceof ApiError && error.status === 422 ? commandErrorText(error.message) : t("controls.error.failed") };
     } finally {
       this.sending = "";
     }
