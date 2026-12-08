@@ -1,6 +1,7 @@
 /**
  * Live updates: the session WebSocket `/api/v1/ws` tells which car changed; when it cannot
- * open (or drops), Tailsa polls instead. Either way the shell only gets a "this car changed"
+ * open (or drops), Tailsa polls instead. While it is open, the page still re-reads every
+ * `resyncMs` (visible tab only) and once after a reconnect, so a missed push does not last. Either way the shell only gets a "this car changed"
  * signal, throttled, and asks the current screen to refresh quietly in place.
  */
 
@@ -26,20 +27,48 @@ export interface LiveOptions {
   pollMs?: number;
   /** Minimum time between two change signals. */
   throttleMs?: number;
+  /** Quiet re-read period while the socket is open, for anything a push missed. */
+  resyncMs?: number;
   hidden?: () => boolean;
 }
 
 export type LiveMode = "idle" | "socket" | "polling";
 
-/** What matters for a refresh: activity, battery percent and whole kilometres. */
+/** Control states pushed by the server: any change refreshes the screen. */
+const CONTROL_FIELDS = [
+  "climate_on",
+  "is_preconditioning",
+  "battery_heater_on",
+  "locked",
+  "sentry_mode",
+  "charge_port_door_open",
+  "plugged_in",
+  "charging_state",
+  "charge_limit_soc",
+  "df",
+  "dr",
+  "pf",
+  "pr",
+  "ft",
+  "rt",
+  "fd_window",
+  "fp_window",
+  "rd_window",
+  "rp_window",
+] as const;
+
+/** What matters for a refresh: activity, battery percent, whole kilometres and every control state. */
 export function signature(message: unknown): { vehicle: number; key: string } | null {
   if (typeof message !== "object" || message === null) return null;
   const record = message as Record<string, unknown>;
   const vehicle = record.vehicle_id;
   if (typeof vehicle !== "number" || !Number.isInteger(vehicle) || vehicle <= 0) return null;
   const whole = (value: unknown) => (typeof value === "number" && Number.isFinite(value) ? String(Math.floor(value)) : "-");
+  const plain = (value: unknown) =>
+    typeof value === "boolean" || typeof value === "string" || (typeof value === "number" && Number.isFinite(value)) ? String(value) : "-";
   const activity = typeof record.activity === "string" ? record.activity : "-";
-  return { vehicle, key: `${activity}|${whole(record.battery_level)}|${whole(record.odometer_km)}` };
+  const controls = CONTROL_FIELDS.map((field) => plain(record[field])).join(",");
+  return { vehicle, key: `${activity}|${whole(record.battery_level)}|${whole(record.odometer_km)}|${controls}` };
 }
 
 function socketUrl(): string {
@@ -52,6 +81,9 @@ export class LiveFeed {
   status: ConnectionStatus = "offline";
   private socket: SocketLike | null = null;
   private poll: ReturnType<typeof setInterval> | null = null;
+  private resync: ReturnType<typeof setInterval> | null = null;
+  /** The socket was open once: the next open is a reconnect. */
+  private wasOpen = false;
   private retry: ReturnType<typeof setTimeout> | null = null;
   private pending: ReturnType<typeof setTimeout> | null = null;
   private pendingVehicle: number | null | undefined = undefined;
@@ -63,6 +95,7 @@ export class LiveFeed {
     openSocket: (url: string) => SocketLike;
     pollMs: number;
     throttleMs: number;
+    resyncMs: number;
     hidden: () => boolean;
     onChange: (vehicle: number | null) => void;
     onStatus?: (status: ConnectionStatus) => void;
@@ -74,6 +107,7 @@ export class LiveFeed {
       openSocket: options.openSocket ?? ((url) => new WebSocket(url)),
       pollMs: options.pollMs ?? 60_000,
       throttleMs: options.throttleMs ?? 10_000,
+      resyncMs: options.resyncMs ?? 45_000,
       hidden: options.hidden ?? (() => typeof document !== "undefined" && document.hidden),
       onChange: options.onChange,
       ...(options.onStatus !== undefined ? { onStatus: options.onStatus } : {}),
@@ -94,8 +128,9 @@ export class LiveFeed {
       socket.close();
     }
     for (const timer of [this.retry, this.pending]) if (timer !== null) clearTimeout(timer);
-    if (this.poll !== null) clearInterval(this.poll);
-    this.retry = this.pending = this.poll = null;
+    for (const timer of [this.poll, this.resync]) if (timer !== null) clearInterval(timer);
+    this.retry = this.pending = this.poll = this.resync = null;
+    this.wasOpen = false;
     this.setStatus("offline");
   }
 
@@ -138,6 +173,13 @@ export class LiveFeed {
       this.setStatus("online");
       if (this.poll !== null) clearInterval(this.poll);
       this.poll = null;
+      // A push can be lost (car change during a drop, server restart): re-read now and then,
+      // and at once after a reconnect.
+      this.resync ??= setInterval(() => {
+        if (!this.options.hidden()) this.signal(null);
+      }, this.options.resyncMs);
+      if (this.wasOpen && !this.options.hidden()) this.signal(null);
+      this.wasOpen = true;
     };
     socket.onmessage = (event) => {
       let parsed: unknown;
@@ -159,6 +201,8 @@ export class LiveFeed {
     socket.onclose = () => {
       if (this.socket !== socket) return;
       this.socket = null;
+      if (this.resync !== null) clearInterval(this.resync);
+      this.resync = null;
       this.fallBack();
     };
   }
