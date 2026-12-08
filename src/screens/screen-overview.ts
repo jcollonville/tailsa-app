@@ -95,8 +95,15 @@ export class ScreenOverview extends Screen {
         inset: 0;
         z-index: 0;
         overflow: hidden;
-        -webkit-mask-image: linear-gradient(to right, #000 0%, #000 22%, rgb(0 0 0 / 0.55) 55%, transparent 88%);
-        mask-image: linear-gradient(to right, #000 0%, #000 22%, rgb(0 0 0 / 0.55) 55%, transparent 88%);
+        /* Two gradients, one to the right and one to the bottom, kept only where both are opaque. */
+        -webkit-mask-image:
+          linear-gradient(to right, #000 0%, #000 22%, rgb(0 0 0 / 0.55) 55%, transparent 88%),
+          linear-gradient(to bottom, #000 0%, #000 45%, rgb(0 0 0 / 0.55) 70%, transparent 95%);
+        -webkit-mask-composite: source-in;
+        mask-image:
+          linear-gradient(to right, #000 0%, #000 22%, rgb(0 0 0 / 0.55) 55%, transparent 88%),
+          linear-gradient(to bottom, #000 0%, #000 45%, rgb(0 0 0 / 0.55) 70%, transparent 95%);
+        mask-composite: intersect;
       }
       a.where .map-layer > * {
         height: 100%;

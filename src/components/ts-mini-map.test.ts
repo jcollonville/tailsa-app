@@ -61,9 +61,11 @@ describe("overview: car over the basemap", () => {
     expect(ruleBody(css, "a.where .map-layer")).toMatch(/z-index:\s*0/);
   });
 
-  it("fades the basemap out to the right with a horizontal mask", async () => {
+  it("fades the basemap out to the right and to the bottom, with two intersected masks", async () => {
     const css = await cssOf("screen-overview");
     const layer = ruleBody(css, "a.where .map-layer");
-    expect(layer).toMatch(/mask-image:\s*linear-gradient\(to right,/);
+    // happy-dom drops the -webkit- prefixed duplicates; the standard properties carry the same gradients.
+    expect(layer).toMatch(/(?<!-)mask-image:\s*linear-gradient\(to right,[^;]*\),\s*linear-gradient\(to bottom,/);
+    expect(layer).toMatch(/(?<!-)mask-composite:\s*intersect/);
   });
 });
