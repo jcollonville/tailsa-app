@@ -8,7 +8,12 @@ import { t } from "../i18n/i18n.js";
 import { duration, fmt, number, unit } from "../lib/format.js";
 import { tyreSummary } from "../lib/tyres.js";
 import { commandErrorText } from "../lib/controls.js";
+import { commandConfirmation } from "../lib/critical-commands.js";
+import { confirmDialog, openDialog, type Confirmation } from "../components/confirm.js";
+import { formStyles } from "../components/forms.js";
 import { icon, type IconName } from "../components/icons.js";
+import "../components/toast.js";
+import type { Toast } from "../components/toast.js";
 import {
   carModelLabel,
   carName,
@@ -55,6 +60,7 @@ function commandVerb(command: CommandName): string {
 export class ScreenOverview extends Screen {
   static override styles = [
     ...Screen.styles,
+    formStyles,
     css`
       .car {
         display: grid;
@@ -72,11 +78,9 @@ export class ScreenOverview extends Screen {
         position: relative;
         display: block;
         min-height: 128px;
-        border-radius: var(--ts-radius);
         overflow: hidden;
         color: var(--ts-text);
         text-decoration: none;
-        background: var(--ts-surface-2);
       }
       a.where ts-mini-map {
         position: absolute;
@@ -393,24 +397,22 @@ export class ScreenOverview extends Screen {
         font-size: var(--ts-text-sm);
         font-variant-numeric: tabular-nums;
       }
+      /* Label and value side by side; when the label (« Consommation ») does not fit, the
+         value moves to the next line, right-aligned, instead of cutting the label. */
       .tile-card .lines div {
         display: flex;
+        flex-wrap: wrap;
         justify-content: space-between;
-        gap: 6px;
+        align-items: baseline;
+        gap: 0 6px;
         min-width: 0;
       }
       .tile-card .lines dt {
-        min-width: 0;
         color: var(--ts-muted);
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
       }
       .tile-card .lines dd {
+        margin: 0 0 0 auto;
         white-space: nowrap;
-      }
-      .tile-card .lines dd {
-        margin: 0;
         font-weight: 600;
       }
       .tile-card .badge {
@@ -487,6 +489,8 @@ export class ScreenOverview extends Screen {
     ptrLabel: { state: true },
     canControl: { state: true },
     sending: { state: true },
+    confirmation: { state: true },
+    toast: { state: true },
   };
 
   declare vehicle: number;
@@ -497,6 +501,12 @@ export class ScreenOverview extends Screen {
   declare canControl: boolean;
   /** Quick control on its way (`lock`, `sentry`). */
   declare sending: string;
+  /** Confirmation of a critical quick command (unlock) waiting for the user. */
+  declare confirmation: Confirmation | null;
+  /** Button that opened the confirmation, to give it the focus back. */
+  private opener: HTMLElement | null = null;
+  /** Small floating message about the last quick command (pending, sent or failed). */
+  declare toast: Toast | null;
 
   private ptrStartY: number | null = null;
   private ptrDelta = 0;
@@ -510,6 +520,12 @@ export class ScreenOverview extends Screen {
     this.ptrLabel = "";
     this.canControl = false;
     this.sending = "";
+    this.confirmation = null;
+    this.toast = null;
+  }
+
+  override updated() {
+    if (this.confirmation !== null) openDialog(this.shadowRoot, this.opener);
   }
 
   override connectedCallback() {
@@ -676,6 +692,8 @@ export class ScreenOverview extends Screen {
           </div>
           ${this.tiles(car, tz)}
         </div>
+        ${confirmDialog(this, this.sending !== "")}
+        <ts-toast .toast=${this.toast} @ts-toast-dismiss=${this.onToastDismiss}></ts-toast>
       </div>`;
     });
   }
@@ -785,22 +803,46 @@ export class ScreenOverview extends Screen {
       ${items.map((item) =>
         this.canControl
           ? html`<button type="button" class=${item.tone} aria-label=${`${item.label} — ${commandVerb(item.action)}`} aria-busy=${this.sending === item.id ? "true" : "false"}
-              ?disabled=${this.sending !== ""} @click=${() => void this.quickSend(item.id, item.action)}>${icon(item.icon)}</button>`
+              ?disabled=${this.sending !== ""} @click=${(event: Event) => { this.requestQuick(event, item.id, item.action); }}>${icon(item.icon)}</button>`
           : html`<button type="button" class=${item.tone} aria-label=${item.label} disabled>${icon(item.icon)}</button>`,
       )}
     </div>`;
+  }
+
+  /** Asks for a confirmation before a critical quick command (unlock); sends the others at once. */
+  private requestQuick(event: Event, id: string, command: CommandName) {
+    const confirmation = commandConfirmation(command, async () => {
+      this.closeConfirmation();
+      await this.quickSend(id, command);
+    });
+    if (confirmation === null) {
+      void this.quickSend(id, command);
+      return;
+    }
+    this.opener = event.currentTarget instanceof HTMLElement ? event.currentTarget : null;
+    this.confirmation = confirmation;
+  }
+
+  private readonly onToastDismiss = () => {
+    this.toast = null;
+  };
+
+  private closeConfirmation() {
+    this.shadowRoot?.querySelector<HTMLDialogElement>("dialog#confirm")?.close();
+    this.confirmation = null;
   }
 
   private async quickSend(id: string, command: CommandName) {
     const api = this.api;
     if (api === null || this.sending !== "") return;
     this.sending = id;
-    this.notice = "";
+    const asleep = this.load.state === "ready" && this.load.data.status === "asleep";
+    this.toast = { tone: "pending", text: asleep ? t("controls.toast.waking") : t("controls.toast.sending") };
     try {
-      await api.command(this.vehicle, command);
-      this.notice = t("controls.sent", commandVerb(command));
+      const result = await api.command(this.vehicle, command);
+      this.toast = { tone: "success", text: result.woke ? `${t("controls.sent", commandVerb(command))} ${t("controls.woke")}` : t("controls.sent", commandVerb(command)) };
     } catch (error) {
-      this.notice = error instanceof ApiError && error.status === 422 ? commandErrorText(error.message) : t("controls.error.failed");
+      this.toast = { tone: "error", text: error instanceof ApiError && error.status === 422 ? commandErrorText(error.message) : t("controls.error.failed") };
     } finally {
       this.sending = "";
     }

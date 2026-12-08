@@ -112,7 +112,11 @@ describe("overview", () => {
     expect(buttons[0]?.disabled).toBe(false);
     buttons[0]?.click();
     await settle(el);
-    expect(sent).toHaveLength(1);
+    // The car is locked: the button unlocks, a critical command that asks first.
+    expect(sent).toHaveLength(0);
+    root.querySelector<HTMLFormElement>("dialog#confirm form")?.requestSubmit();
+    await settle(el);
+    expect(sent).toEqual(["unlock"]);
   });
 
   it("reports a missing session to the shell", async () => {
@@ -171,7 +175,11 @@ describe("controls", () => {
     expect(cards.length).toBe(8);
     root.querySelector<HTMLButtonElement>(".grid button")?.click();
     await settle(el);
-    expect(sent).toHaveLength(1);
+    // The first card is the doors, locked: unlocking asks for a confirmation.
+    expect(sent).toHaveLength(0);
+    root.querySelector<HTMLFormElement>("dialog#confirm form")?.requestSubmit();
+    await settle(el);
+    expect(sent).toEqual(["unlock"]);
     expect(a11yProblems(root)).toEqual([]);
   });
 
@@ -563,5 +571,29 @@ describe("tyres", () => {
   it("shows the server error", async () => {
     const { root } = await mount("screen-tyres", { api: fakeApi({ summary: () => Promise.reject(new Error("boom")) }), vehicle: 1 });
     expect(root.querySelector("[role=alert]")).not.toBeNull();
+  });
+});
+
+describe("labels and curve choices stay readable", () => {
+  const cssOf = (tag: string) => {
+    const ctor = customElements.get(tag) as unknown as { styles?: unknown; elementStyles?: { cssText: string }[] };
+    const sheets = ctor.elementStyles ?? [];
+    return sheets.map((sheet) => sheet.cssText).join("\n");
+  };
+  const rule = (css: string, selector: string) => {
+    const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    return [...css.matchAll(new RegExp(`${escaped}\\s*\\{([^}]*)\\}`, "g"))].map((m) => m[1] ?? "").join("\n");
+  };
+
+  it("lets the value of a « 30 derniers jours » line wrap under its label instead of cutting the label", () => {
+    const css = cssOf("screen-overview");
+    expect(rule(css, ".tile-card .lines div")).toMatch(/flex-wrap:\s*wrap/);
+    expect(rule(css, ".tile-card .lines dt")).not.toMatch(/text-overflow:\s*ellipsis|white-space:\s*nowrap/);
+  });
+
+  it("wraps the curve choices of a drive or charge instead of scrolling them out of sight", () => {
+    for (const tag of ["screen-drive", "screen-charge"]) {
+      expect(rule(cssOf(tag), ".curves .segmented"), tag).toMatch(/flex-wrap:\s*wrap/);
+    }
   });
 });
