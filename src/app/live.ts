@@ -34,7 +34,8 @@ export interface LiveOptions {
 
 export type LiveMode = "idle" | "socket" | "polling";
 
-/** Control states pushed by the server: any change refreshes the screen. */
+/** Control states pushed by the server: any change refreshes the screen. A message carries
+ * only the ones it read, so the feed merges them per car. */
 const CONTROL_FIELDS = [
   "climate_on",
   "is_preconditioning",
@@ -57,18 +58,22 @@ const CONTROL_FIELDS = [
   "rp_window",
 ] as const;
 
-/** What matters for a refresh: activity, battery percent, whole kilometres and every control state. */
-export function signature(message: unknown): { vehicle: number; key: string } | null {
+/** What matters for a refresh: activity, battery percent and whole kilometres, plus the control states the message carries. */
+export function signature(message: unknown): { vehicle: number; key: string; controls: Record<string, string> } | null {
   if (typeof message !== "object" || message === null) return null;
   const record = message as Record<string, unknown>;
   const vehicle = record.vehicle_id;
   if (typeof vehicle !== "number" || !Number.isInteger(vehicle) || vehicle <= 0) return null;
   const whole = (value: unknown) => (typeof value === "number" && Number.isFinite(value) ? String(Math.floor(value)) : "-");
-  const plain = (value: unknown) =>
-    typeof value === "boolean" || typeof value === "string" || (typeof value === "number" && Number.isFinite(value)) ? String(value) : "-";
   const activity = typeof record.activity === "string" ? record.activity : "-";
-  const controls = CONTROL_FIELDS.map((field) => plain(record[field])).join(",");
-  return { vehicle, key: `${activity}|${whole(record.battery_level)}|${whole(record.odometer_km)}|${controls}` };
+  const controls: Record<string, string> = {};
+  for (const name of CONTROL_FIELDS) {
+    const value = record[name];
+    if (typeof value === "boolean" || typeof value === "string" || (typeof value === "number" && Number.isFinite(value))) {
+      controls[name] = String(value);
+    }
+  }
+  return { vehicle, key: `${activity}|${whole(record.battery_level)}|${whole(record.odometer_km)}`, controls };
 }
 
 function socketUrl(): string {
@@ -90,6 +95,7 @@ export class LiveFeed {
   private lastSignal = Number.NEGATIVE_INFINITY;
   private failures = 0;
   private readonly seen = new Map<number, string>();
+  private readonly controls = new Map<number, Record<string, string>>();
   private readonly options: {
     url: string;
     openSocket: (url: string) => SocketLike;
@@ -192,8 +198,12 @@ export class LiveFeed {
       if (found === null) return;
       const before = this.seen.get(found.vehicle);
       this.seen.set(found.vehicle, found.key);
+      // Control states are merged: a message without one keeps the last known value.
+      const known = this.controls.get(found.vehicle) ?? {};
+      const flipped = Object.entries(found.controls).some(([name, value]) => name in known && known[name] !== value);
+      this.controls.set(found.vehicle, { ...known, ...found.controls });
       // The first message per car is the snapshot sent on connect: nothing changed yet.
-      if (before !== undefined && before !== found.key) this.signal(found.vehicle);
+      if (before !== undefined && (before !== found.key || flipped)) this.signal(found.vehicle);
     };
     socket.onerror = () => {
       // onclose follows and handles the fallback.

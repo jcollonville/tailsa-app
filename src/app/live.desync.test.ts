@@ -60,7 +60,7 @@ describe("controls state pushed by the server", () => {
   ])("the signature changes when %s changes", (field, before, after) => {
     const a = signature({ ...base, [field]: before });
     const b = signature({ ...base, [field]: after });
-    expect(b?.key).not.toBe(a?.key);
+    expect(b?.controls[field]).not.toBe(a?.controls[field]);
   });
 
   it("refreshes the screen when the car's climate is switched off elsewhere", () => {
