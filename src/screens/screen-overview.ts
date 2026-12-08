@@ -470,7 +470,7 @@ export class ScreenOverview extends Screen {
       const charge = lastCharge !== null ? recentCharge(lastCharge, tz) : null;
       const shown = new Set([t("live.doors"), t("live.inside"), t("live.outside"), t("live.sentry")]);
       const facts = carFacts(car).filter((fact) => !shown.has(fact.label));
-      const model = carModelLabel(car);
+      const model = car.trim ?? car.model ?? "";
       const soc = typeof car.battery_pct === "number" ? String(Math.round(car.battery_pct)) : "—";
       return html`<div class="stack">
         <div class=${this.pulling || this.ptrBusy ? "ptr active" : "ptr"} role="status">${this.ptrLabel}</div>

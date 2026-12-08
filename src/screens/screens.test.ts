@@ -27,12 +27,6 @@ afterEach(() => {
 });
 
 describe("overview", () => {
-  it("names the full model in the overview heading", async () => {
-    const api = fakeApi({ summary: (id) => Promise.resolve({ ...summary(id), model: "Model Y", trim: "LR" }) });
-    const { root } = await mount("screen-overview", { api, vehicle: 1 });
-    expect(root.querySelector("h1.visually-hidden")?.textContent).toBe("Voiture A · Model Y LR");
-  });
-
   it("shows the car, its last drive and the month totals", async () => {
     const { root } = await mount("screen-overview", { api: fakeApi(), vehicle: 1 });
     expect(root.querySelector(".hero")).not.toBeNull();

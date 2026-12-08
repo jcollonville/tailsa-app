@@ -1,7 +1,7 @@
 import { LitElement, css, html, nothing } from "lit";
 import { LocaleController, t } from "../i18n/i18n.js";
 import { fmt } from "../lib/format.js";
-import { carModelLabel, carName, liveNote, monthFacts, scheduleText, statusLabel, updatedText } from "../lib/describe.js";
+import { carName, liveNote, monthFacts, scheduleText, statusLabel, updatedText } from "../lib/describe.js";
 import type { Fact } from "./ts-summary-strip.js";
 import type { Summary } from "../api/client.js";
 import { shared } from "../theme/shared.js";
@@ -205,7 +205,7 @@ export class TsVehicleCard extends LitElement {
       <div class="head">
         <div>
           <h2 id="name">${this.href ? html`<a href=${this.href}>${name}</a>` : name}</h2>
-          <p class="model">${carModelLabel(car) || t("card.car")}</p>
+          <p class="model">${car.trim ?? car.model ?? t("card.car")}</p>
         </div>
         <span class=${`chip ${TONE[car.status]}`}><span class="dot" aria-hidden="true"></span>${statusLabel(car.status)}</span>
       </div>

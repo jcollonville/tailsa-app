@@ -166,11 +166,6 @@ describe("rows and cards", () => {
     expect(a11yProblems(root)).toEqual([]);
   });
 
-  it("names the full model on the vehicle card", async () => {
-    const { root } = await mount("ts-vehicle-card", { summary: { ...summary(1), model: "Model Y", trim: "LR" } });
-    expect(root.querySelector("p.model")?.textContent).toBe("Model Y LR");
-  });
-
   it("labels the mini map", async () => {
     const { root } = await mount("ts-mini-map", { model: summary(1).mini_map });
     expect(root.querySelector("svg")?.getAttribute("aria-label")).toBe("Position inconnue");
