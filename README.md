@@ -52,6 +52,10 @@ no longer looks like production.
 - Remote controls (`/v/{id}/controls`, `src/lib/controls.ts`): the catalogue maps each card to
   the server's `POST /api/v1/vehicles/{id}/commands`; the cards shown are chosen per device
   (localStorage `tailsa.controls`), defaulting to the most common ones.
+- Tyres (`/v/{id}/tyres`, `src/lib/tyres.ts`): the overview's tyres card opens the page. It reads
+  `live.tyres_bar` (bar, one value per wheel) and the car's `updated_at` from the summary: Tesla's
+  compositor has no top view, so the car is drawn in `screen-tyres.ts`. State per wheel (low under
+  2.6 bar, uneven above 0.3 bar below the highest wheel) is shown by icon and text, not colour alone.
 - Account pages: `/profile` holds the user's own security (password, two-factor, passkeys,
   devices); `/users` (admins) manages the other accounts, API tokens, sessions and the audit log.
 - `api/openapi.json` is the server's `server/openapi.json` plus the install wizard's
