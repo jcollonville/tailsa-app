@@ -1,3 +1,7 @@
+> **Archived.** Tailsa now lives in the monorepo [jcollonville/tailsa](https://github.com/jcollonville/tailsa):
+> the web interface is [`web/`](https://github.com/jcollonville/tailsa/tree/main/web) (image `ghcr.io/jcollonville/tailsa-web`),
+> the Android app is `app/android/`. Work there; this repository is read-only.
+
 # Tailsa
 
 Web and mobile interface for the self-hosted [tesla-rs](https://github.com/jcollonville/tesla-rs) logger (formerly "Tesla Logger" console).
